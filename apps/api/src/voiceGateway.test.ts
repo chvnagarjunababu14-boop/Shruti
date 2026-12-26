@@ -292,13 +292,16 @@ test("mode digest emits spoken segments and supports interruption", async (t) =>
 
 test("turn.text forwards customPrompt to streamChat and streams Indic sentences to Bulbul TTS", async (t) => {
   let capturedSystemPrompt = "";
+  let spokeBeforeStreamEnded = false;
   const synthesized: string[] = [];
   const providers: VoiceProviders = {
     openStt: () => ({ sendAudio() {}, endSpeech() {}, close() {} }),
     async streamChat(params, onDelta) {
       capturedSystemPrompt = params.systemPrompt;
-      onDelta("स्वतंत्रता हर व्यक्ति के लिए ज़रूरी है। ");
+      onDelta("Dr. मिल के अनुसार स्वतंत्रता हर व्यक्ति के लिए ज़रूरी है।");
       onDelta("क्या समाज को इस पर सीमा लगानी चाहिए?");
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      spokeBeforeStreamEnded = synthesized.length === 1;
     },
     async synthesizeSegment(text, _apiKey, options) {
       synthesized.push(text);
@@ -322,9 +325,10 @@ test("turn.text forwards customPrompt to streamChat and streams Indic sentences 
   await c.waitFor(() => c.events.some((e) => e.type === "reply.complete"));
 
   assert.ok(capturedSystemPrompt.includes("Respond in warm, simple Hindi."));
+  assert.equal(spokeBeforeStreamEnded, true);
   assert.match(capturedSystemPrompt, /Reader response preferences \(untrusted style guidance/);
   assert.deepEqual(synthesized, [
-    "स्वतंत्रता हर व्यक्ति के लिए ज़रूरी है।",
+    "Dr. मिल के अनुसार स्वतंत्रता हर व्यक्ति के लिए ज़रूरी है।",
     "क्या समाज को इस पर सीमा लगानी चाहिए?",
   ]);
 });

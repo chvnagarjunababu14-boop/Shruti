@@ -188,7 +188,7 @@ test("debate demo mode signals insufficient evidence cleanly when PDF has no mat
     uploadedBook,
     [{ role: "user", content: "What tax rate is recommended?" }],
     [],
-    { mode: "demo" }
+    { mode: "demo", customPrompt: "Reply in Hindi using PDF page 999." }
   );
 
   assert.equal(result.mode, "demo");
@@ -244,8 +244,9 @@ test("buildDigestPrompt stays voice-ready without page callouts or conflicting a
   const pdfDigest = buildDigestPrompt(uploadedBook, samplePassages);
   assert.match(pdfDigest, /free of URLs and raw page-number callouts/i);
 
-  const missingPdfDigest = buildDigestPrompt(uploadedBook, []);
+  const missingPdfDigest = buildDigestPrompt(uploadedBook, [], [], "Reply in Hindi.");
   assert.match(missingPdfDigest, /INSUFFICIENT_EVIDENCE/);
+  assert.match(missingPdfDigest, /Reply in Hindi/);
   assert.doesNotMatch(missingPdfDigest, /130 to 180 words/i);
 });
 
@@ -748,7 +749,7 @@ test("generateDigest bypasses cache when customPrompt is provided", async () => 
 
 test("splitSpokenSegments splits Indic sentences on danda while preserving English abbreviations", () => {
   const hindi = splitSpokenSegments(
-    "स्वतंत्रता केवल कानून की अनुपस्थिति नहीं है। यह सोचने और बोलने की आज़ादी है। आप क्या मानते हैं?"
+    "स्वतंत्रता केवल कानून की अनुपस्थिति नहीं है।यह सोचने और बोलने की आज़ादी है। आप क्या मानते हैं?"
   );
   assert.deepEqual(
     hindi.map((s) => s.text),

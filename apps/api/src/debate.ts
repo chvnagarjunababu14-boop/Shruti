@@ -310,7 +310,8 @@ export function buildDigestPrompt(
     return [
       ...base,
       "Respond in 1 to 2 crisp sentences stating plainly that there is INSUFFICIENT_EVIDENCE in the supplied PDF passages to narrate a grounded digest, and end with one question asking which chapter, term, or section to examine.",
-    ].join(" ");
+      buildResponsePreferenceInstructions(customPrompt),
+    ].filter(Boolean).join(" ");
   }
 
   const parts = [
@@ -341,7 +342,7 @@ export function splitSpokenSegments(
   const cleaned = text.replace(/\s+/g, " ").trim();
   if (!cleaned) return [];
 
-  const rawParts = cleaned.split(/(?:(?<=[.!?])\s+(?=[A-Z0-9"“'‘\u0900-\u0D7F])|(?<=[।॥])\s+(?=\S))/);
+  const rawParts = cleaned.split(/(?:(?<=[.!?])\s+(?=[A-Z0-9"“'‘\u0900-\u0D7F])|(?<=[।॥][”’"']?)\s*(?=[\p{L}\p{N}“‘]))/u);
   const sentences: string[] = [];
   for (const part of rawParts) {
     const trimmed = part.trim();
@@ -480,12 +481,12 @@ export async function debate(
     if (isUploadedPdf) {
       content =
         sources.length > 0
-          ? `${demoPrefix}This is a scripted demo response citing PDF page ${sources[0].page}. Which claim in the retrieved passages below do you disagree with, and what evidence would challenge it?`
-          : `${demoPrefix}This is a scripted demo response. I don't have enough evidence in the supplied PDF passages to address that claim. Which term or section from your PDF would you like to examine?`;
+          ? `This is a scripted demo response citing PDF page ${sources[0].page}. Which claim in the retrieved passages below do you disagree with, and what evidence would challenge it?`
+          : `This is a scripted demo response. I don't have enough evidence in the supplied PDF passages to address that claim. Which term or section from your PDF would you like to examine?`;
     } else if (verseRefs.length > 0) {
-      content = `${demoPrefix}This is a scripted demo response anchored to ${verseRefs[0].locus}. Consider this interpretation: ${book.thesis} What concrete example would make you question that argument?`;
+      content = `This is a scripted demo response anchored to ${verseRefs[0].locus}. Consider this interpretation: ${book.thesis} What concrete example would make you question that argument?`;
     } else {
-      content = `${demoPrefix}This is a scripted demo response. Consider this interpretation: ${book.thesis} What concrete example would make you question that argument?`;
+      content = `This is a scripted demo response. Consider this interpretation: ${book.thesis} What concrete example would make you question that argument?`;
     }
   } else {
     content = await invokeModel(
@@ -611,8 +612,7 @@ export async function generateDigest(
 
   let script: string;
   if (activeMode === "demo") {
-    const demoBase = buildDemoDigestScript(book, sources);
-    script = customPrompt ? `[Style preference: "${customPrompt}"] ${demoBase}` : demoBase;
+    script = buildDemoDigestScript(book, sources);
   } else {
     options.signal?.throwIfAborted();
     const invokeModel =

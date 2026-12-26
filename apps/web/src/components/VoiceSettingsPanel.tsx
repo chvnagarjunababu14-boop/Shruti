@@ -79,6 +79,7 @@ export function VoiceSettingsPanel({
   stopPreviewRef,
   onKeyConfigured,
   onKeyStatusChange,
+  reservedSpeakerId,
   bookMoodLabel,
   usingBookVoice = true,
   onResetBookVoice,
@@ -95,6 +96,7 @@ export function VoiceSettingsPanel({
   onBeforePreview?: () => void;
   onKeyConfigured?: (configured: boolean) => void;
   onKeyStatusChange?: (status: KeyStatusState) => void;
+  reservedSpeakerId?: string;
   stopPreviewRef?: React.MutableRefObject<(() => void) | null>;
   bookMoodLabel?: string;
   usingBookVoice?: boolean;
@@ -196,8 +198,8 @@ export function VoiceSettingsPanel({
     activeModel.id,
     voiceSettings.languageCode,
     activeSpeakerIds,
-    showAllPicks
-  );
+    showLanguage && showAllPicks
+  ).filter((pick) => pick.id !== reservedSpeakerId);
 
   const handleModelChange = (nextModelId: TtsModel) => {
     const model = models.find((m) => m.id === nextModelId);
@@ -345,7 +347,7 @@ export function VoiceSettingsPanel({
               <div className="voice-picks" role="group" aria-label="Recommended Bulbul voices">
                 <div className="voice-picks-header">
                   <span>Top picks</span>
-                  {activeModel.id !== "bulbul:v3" && (
+                  {showLanguage && activeModel.id !== "bulbul:v3" && (
                     <button
                       type="button"
                       className="voice-picks-toggle"

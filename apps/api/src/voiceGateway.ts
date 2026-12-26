@@ -689,15 +689,15 @@ function createDemoProviders(): VoiceProviders {
 }
 
 function extractCompleteSentence(buffer: string): { sentence: string; rest: string } | null {
-  const match = buffer.match(/^(.*?([.!?](?=\s+[A-Z0-9"“'‘\u0900-\u0D7F])|[।॥](?=\s+\S)))\s+/s);
-  if (!match) return null;
-  const candidate = match[1].trim();
-  const prevWordMatch = candidate.match(/(?:^|\s)([A-Za-z]+)\.$/);
-  const prevWord = prevWordMatch?.[1] ?? "";
-  if (prevWord.length === 1 || ABBREVIATIONS.has(prevWord.toLowerCase())) {
-    return null;
+  const boundaries = /(?:[.!?]\s+(?=[A-Z0-9"“'‘\u0900-\u0D7F])|[।॥][”’"']?\s*(?=[\p{L}\p{N}“‘]))/gu;
+  for (const match of buffer.matchAll(boundaries)) {
+    const end = match.index + match[0].length;
+    const candidate = buffer.slice(0, end).trim();
+    const prevWord = candidate.match(/(?:^|\s)([A-Za-z]+)\.$/)?.[1] ?? "";
+    if (prevWord.length === 1 || ABBREVIATIONS.has(prevWord.toLowerCase())) continue;
+    return { sentence: candidate, rest: buffer.slice(end) };
   }
-  return { sentence: candidate, rest: buffer.slice(match[0].length) };
+  return null;
 }
 
 function defaultKeyterms(book: Book): string[] {

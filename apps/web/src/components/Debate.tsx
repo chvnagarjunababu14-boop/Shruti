@@ -186,6 +186,7 @@ export function Debate({
 
   // Brief Me digest
   const [digest, setDigest] = useState<DigestResponse | null>(null);
+  const [spokenDigest, setSpokenDigest] = useState<string | null>(null);
   const [digestBusy, setDigestBusy] = useState(false);
   const [digestError, setDigestError] = useState("");
   const [digestSpeaking, setDigestSpeaking] = useState(false);
@@ -290,6 +291,7 @@ export function Debate({
       onSegment(_replyId, segment) {
         if (pendingVoiceModeRef.current === "digest") {
           setDigestSpeaking(true);
+          setSpokenDigest((previous) => previous ? `${previous} ${segment.text}` : segment.text);
           return;
         }
         voiceAssembledRef.current = voiceAssembledRef.current
@@ -548,6 +550,7 @@ export function Debate({
         },
         ac.signal
       );
+      setSpokenDigest(null);
       setDigest(result);
     } catch (err) {
       if (!ac.signal.aborted) {
@@ -565,6 +568,7 @@ export function Debate({
     const client = voiceClientRef.current;
     if (!client || !health?.voiceReady) return;
     setDigestError("");
+    setSpokenDigest(null);
     pendingVoiceModeRef.current = "digest";
     try {
       const prefs = readSoundPrefs();
@@ -877,6 +881,7 @@ export function Debate({
             voiceOptions={voiceOptions}
             voiceSettings={effectiveVoiceSettings}
             onChange={setVoiceSettings}
+            reservedSpeakerId={book.audioProfile ? "sanchita_en_companion" : undefined}
             languageLabel="Language (STT & TTS)"
             previewDisabled={isAnyBusy}
             onBeforePreview={() => speech.stop()}
@@ -1107,7 +1112,7 @@ export function Debate({
                 <div className="digest-card-head">
                   <span className="eyebrow">
                     <Headphones size={12} /> 60-second briefing
-                    {digest?.cached && <span className="pill pill-muted pill-sm">Cached</span>}
+                    {digest?.cached && spokenDigest === null && <span className="pill pill-muted pill-sm">Cached</span>}
                   </span>
                   <div className="digest-actions">
                     {digest && health?.voiceReady && !digestSpeaking && (
@@ -1134,6 +1139,7 @@ export function Debate({
                       aria-label="Close briefing"
                       onClick={() => {
                         if (digestSpeaking) handlePauseAndPushBack();
+                        setSpokenDigest(null);
                         setDigest(null);
                         setDigestError("");
                       }}
@@ -1147,7 +1153,7 @@ export function Debate({
                     {digestError}
                   </p>
                 ) : (
-                  digest && <p className="digest-script">{digest.script}</p>
+                  digest && <p className="digest-script">{spokenDigest ?? digest.script}</p>
                 )}
               </section>
             )}
