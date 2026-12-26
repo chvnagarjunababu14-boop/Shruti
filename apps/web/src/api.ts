@@ -181,6 +181,30 @@ export function clearStoredBookVoiceSettings(bookId: string): void {
   }
 }
 
+const RESPONSE_PROMPT_KEY = "book-tale.response-prompt.v1";
+
+export function readStoredResponsePrompt(): string {
+  try {
+    const raw = window.localStorage.getItem(RESPONSE_PROMPT_KEY);
+    return typeof raw === "string" ? raw.slice(0, 400) : "";
+  } catch {
+    return "";
+  }
+}
+
+export function writeStoredResponsePrompt(value: string): void {
+  try {
+    const trimmed = value.slice(0, 400);
+    if (trimmed.trim()) {
+      window.localStorage.setItem(RESPONSE_PROMPT_KEY, trimmed);
+    } else {
+      window.localStorage.removeItem(RESPONSE_PROMPT_KEY);
+    }
+  } catch {
+    // ignore quota errors
+  }
+}
+
 export function getVoiceOptions(signal?: AbortSignal) {
   return request<VoiceOptionsResponse>("/api/voice/options", { signal });
 }

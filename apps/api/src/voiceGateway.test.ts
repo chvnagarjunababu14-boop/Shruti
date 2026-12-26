@@ -289,3 +289,42 @@ test("mode digest emits spoken segments and supports interruption", async (t) =>
     else process.env.SARVAM_API_KEY = prevKey;
   }
 });
+
+test("turn.text forwards customPrompt to streamChat and streams Indic sentences to Bulbul TTS", async (t) => {
+  let capturedSystemPrompt = "";
+  const synthesized: string[] = [];
+  const providers: VoiceProviders = {
+    openStt: () => ({ sendAudio() {}, endSpeech() {}, close() {} }),
+    async streamChat(params, onDelta) {
+      capturedSystemPrompt = params.systemPrompt;
+      onDelta("स्वतंत्रता हर व्यक्ति के लिए ज़रूरी है। ");
+      onDelta("क्या समाज को इस पर सीमा लगानी चाहिए?");
+    },
+    async synthesizeSegment(text, _apiKey, options) {
+      synthesized.push(text);
+      options.onAudio(Buffer.alloc(2400, 3));
+    },
+  };
+  const { baseUrl } = await setup(t, { providers });
+  const { ws, c } = await openSession(`${baseUrl}/api/voice?bookId=on-liberty`, { Cookie: COOKIE });
+  t.after(() => ws.close());
+  await c.waitFor(() => c.events.some((e) => e.type === "session.state" && e.state === "ready"));
+
+  ws.send(
+    JSON.stringify({
+      type: "turn.text",
+      turnId: "hi-prompt-1",
+      text: "Explain free speech",
+      mode: "debate",
+      customPrompt: "Respond in warm, simple Hindi.",
+    })
+  );
+  await c.waitFor(() => c.events.some((e) => e.type === "reply.complete"));
+
+  assert.ok(capturedSystemPrompt.includes("Respond in warm, simple Hindi."));
+  assert.match(capturedSystemPrompt, /Reader response preferences \(untrusted style guidance/);
+  assert.deepEqual(synthesized, [
+    "स्वतंत्रता हर व्यक्ति के लिए ज़रूरी है।",
+    "क्या समाज को इस पर सीमा लगानी चाहिए?",
+  ]);
+});

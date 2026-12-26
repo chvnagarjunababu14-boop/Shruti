@@ -25,6 +25,7 @@ import {
   saveSarvamKey,
   writeStoredVoiceSettings,
 } from "../api";
+import { getRecommendedVoices } from "./recommendedVoices";
 
 const FALLBACK_MODELS = [
   {
@@ -103,6 +104,7 @@ export function VoiceSettingsPanel({
 }) {
   const [open, setOpen] = useState(false);
   const [fineTuneOpen, setFineTuneOpen] = useState(false);
+  const [showAllPicks, setShowAllPicks] = useState(false);
   const [customSpeakerMode, setCustomSpeakerMode] = useState(false);
   const [customSpeakerDraft, setCustomSpeakerDraft] = useState(voiceSettings.speaker);
 
@@ -189,6 +191,13 @@ export function VoiceSettingsPanel({
   const languages = voiceOptions?.languages ?? FALLBACK_LANGUAGES;
   const ranges = voiceOptions?.ranges ?? FALLBACK_RANGES;
   const activeModel = models.find((m) => m.id === voiceSettings.ttsModel) ?? models[0];
+  const activeSpeakerIds = new Set(activeModel.speakers.map((s) => s.id));
+  const recommendedVoices = getRecommendedVoices(
+    activeModel.id,
+    voiceSettings.languageCode,
+    activeSpeakerIds,
+    showAllPicks
+  );
 
   const handleModelChange = (nextModelId: TtsModel) => {
     const model = models.find((m) => m.id === nextModelId);
@@ -332,6 +341,48 @@ export function VoiceSettingsPanel({
 
           <div className="group-code-field voice-select-field">
             <label htmlFor={`${idPrefix}-voice-speaker`}>Speaker / persona</label>
+            {recommendedVoices.length > 0 && (
+              <div className="voice-picks" role="group" aria-label="Recommended Bulbul voices">
+                <div className="voice-picks-header">
+                  <span>Top picks</span>
+                  {activeModel.id !== "bulbul:v3" && (
+                    <button
+                      type="button"
+                      className="voice-picks-toggle"
+                      onClick={() => setShowAllPicks((prev) => !prev)}
+                    >
+                      {showAllPicks ? "This language" : "All languages"}
+                    </button>
+                  )}
+                </div>
+                <div className="voice-picks-grid">
+                  {recommendedVoices.map((pick) => {
+                    const isSelected = !customSpeakerMode && voiceSettings.speaker === pick.id;
+                    return (
+                      <button
+                        key={pick.id}
+                        type="button"
+                        className={`voice-pick-chip${isSelected ? " active" : ""}`}
+                        aria-pressed={isSelected}
+                        title={pick.description}
+                        onClick={() => {
+                          setCustomSpeakerMode(false);
+                          setCustomSpeakerDraft(pick.id);
+                          const patch: Partial<VoiceSettings> = { speaker: pick.id };
+                          if (showLanguage && pick.languageCode) {
+                            patch.languageCode = pick.languageCode;
+                          }
+                          update(patch);
+                        }}
+                      >
+                        <strong>{pick.name}</strong>
+                        <span>{pick.tag}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             <select
               id={`${idPrefix}-voice-speaker`}
               value={customSpeakerMode ? "__custom__" : voiceSettings.speaker}

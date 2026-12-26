@@ -663,3 +663,104 @@ test("generateDigest resolves tensions lazily, skips caching on null/abort, and 
     invalidateGroupDigestCache("club-abort", onLiberty.id);
   }
 });
+
+test("buildSystemPrompt and buildDigestPrompt sanitize and frame customPrompt as untrusted style guidance", () => {
+  assert.ok(onLiberty);
+  const noisy = `Reply in\u0007\nHinglish   "concisely". ${"x".repeat(500)}`;
+  const sys = buildSystemPrompt(onLiberty, [], { customPrompt: noisy });
+  assert.match(sys, /Reader response preferences \(untrusted style guidance/);
+  assert.ok(!sys.includes("\u0007"));
+  assert.ok(sys.includes('\\"concisely\\"'));
+  // Capped to 400 characters so runaway prompts cannot bloat system prompt
+  assert.ok(!sys.includes("x".repeat(401)));
+
+  const dig = buildDigestPrompt(onLiberty, [], [], "Reply in warm Tamil.");
+  assert.match(dig, /Reader response preferences \(untrusted style guidance/);
+  assert.ok(dig.includes("Reply in warm Tamil."));
+
+  const empty = buildSystemPrompt(onLiberty, [], { customPrompt: "   \n\t  " });
+  assert.ok(!empty.includes("Reader response preferences"));
+});
+
+test("generateDigest bypasses cache when customPrompt is provided", async () => {
+  assert.ok(onLiberty);
+  const prevFetch = globalThis.fetch;
+  const prevKey = process.env.SARVAM_API_KEY;
+  process.env.SARVAM_API_KEY = "test-key";
+  let modelCalls = 0;
+  let lastSystemPrompt = "";
+
+  globalThis.fetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+    modelCalls += 1;
+    const body = JSON.parse(String(init?.body ?? "{}")) as {
+      messages?: { role: string; content: string }[];
+    };
+    lastSystemPrompt = body.messages?.[0]?.content ?? "";
+    return new Response(
+      JSON.stringify({
+        choices: [{ message: { content: `Digest run ${modelCalls}. Do you agree?` } }],
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    );
+  }) as typeof fetch;
+
+  try {
+    const base1 = await generateDigest(onLiberty, [], {
+      mode: "live",
+      groupKey: "club-custom-prompt",
+      groupRevision: "rev1",
+    });
+    const base2 = await generateDigest(onLiberty, [], {
+      mode: "live",
+      groupKey: "club-custom-prompt",
+      groupRevision: "rev1",
+    });
+    assert.equal(base1.cached, false);
+    assert.equal(base2.cached, true);
+    assert.equal(modelCalls, 1);
+
+    const custom = await generateDigest(onLiberty, [], {
+      mode: "live",
+      groupKey: "club-custom-prompt",
+      groupRevision: "rev1",
+      customPrompt: "Explain simply in Hinglish.",
+    });
+    assert.equal(custom.cached, false);
+    assert.equal(modelCalls, 2);
+    assert.ok(lastSystemPrompt.includes("Explain simply in Hinglish."));
+
+    // Default cached entry stays untouched.
+    const base3 = await generateDigest(onLiberty, [], {
+      mode: "live",
+      groupKey: "club-custom-prompt",
+      groupRevision: "rev1",
+    });
+    assert.equal(base3.cached, true);
+    assert.equal(base3.script, base1.script);
+    assert.equal(modelCalls, 2);
+  } finally {
+    globalThis.fetch = prevFetch;
+    if (prevKey === undefined) delete process.env.SARVAM_API_KEY;
+    else process.env.SARVAM_API_KEY = prevKey;
+    invalidateGroupDigestCache("club-custom-prompt", onLiberty.id);
+  }
+});
+
+test("splitSpokenSegments splits Indic sentences on danda while preserving English abbreviations", () => {
+  const hindi = splitSpokenSegments(
+    "स्वतंत्रता केवल कानून की अनुपस्थिति नहीं है। यह सोचने और बोलने की आज़ादी है। आप क्या मानते हैं?"
+  );
+  assert.deepEqual(
+    hindi.map((s) => s.text),
+    [
+      "स्वतंत्रता केवल कानून की अनुपस्थिति नहीं है।",
+      "यह सोचने और बोलने की आज़ादी है।",
+      "आप क्या मानते हैं?",
+    ]
+  );
+
+  const mixed = splitSpokenSegments("Dr. Mill wrote On Liberty. Read p. 12 carefully.");
+  assert.equal(mixed.length, 2);
+  assert.equal(mixed[0].text, "Dr. Mill wrote On Liberty.");
+  assert.equal(mixed[1].text, "Read p. 12 carefully.");
+});

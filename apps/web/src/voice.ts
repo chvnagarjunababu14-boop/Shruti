@@ -16,6 +16,7 @@ export interface VoiceTurnContext {
   messages?: Message[];
   interruptedSegment?: SpokenSegment;
   voice?: VoiceSettings;
+  customPrompt?: string;
 }
 
 export interface VoiceClientCallbacks {
@@ -317,6 +318,7 @@ export function createVoiceClient(bookId: string, callbacks: VoiceClientCallback
           ...(context.messages ? { messages: context.messages } : {}),
           ...(context.interruptedSegment ? { interruptedSegment: context.interruptedSegment } : {}),
           ...(context.voice ? { voice: context.voice } : {}),
+          ...(context.customPrompt?.trim() ? { customPrompt: context.customPrompt.trim() } : {}),
         });
 
         node.port.onmessage = (event) => {
@@ -361,6 +363,7 @@ export function createVoiceClient(bookId: string, callbacks: VoiceClientCallback
         ...(context.groupCode ? { groupCode: context.groupCode } : {}),
         ...(context.useMemory !== undefined ? { useMemory: context.useMemory } : {}),
         ...(context.voice ? { voice: context.voice } : {}),
+        ...(context.customPrompt?.trim() ? { customPrompt: context.customPrompt.trim() } : {}),
       });
     },
 

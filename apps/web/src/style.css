@@ -3290,6 +3290,202 @@ svg {
   font-size: 0.8rem;
 }
 
+.voice-picks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.voice-picks-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.voice-picks-toggle {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--green);
+  cursor: pointer;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.voice-picks-toggle:hover {
+  text-decoration: underline;
+}
+
+.voice-picks-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.voice-pick-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--canvas);
+  color: var(--ink);
+  font-size: 0.72rem;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.voice-pick-chip strong {
+  font-weight: 600;
+}
+
+.voice-pick-chip span {
+  color: var(--muted);
+  font-size: 0.66rem;
+}
+
+.voice-pick-chip:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-warm);
+}
+
+.voice-pick-chip:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
+
+.voice-pick-chip.active {
+  border-color: var(--green);
+  background: var(--surface-sage);
+  color: var(--green);
+}
+
+.voice-pick-chip.active span {
+  color: var(--green);
+  opacity: 0.85;
+}
+
+.prompt-panel-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--surface-sage);
+  color: var(--green);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.prompt-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.prompt-helper {
+  font-size: 0.7rem;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.prompt-textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 64px;
+  padding: 7px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.78rem;
+  line-height: 1.38;
+}
+
+.prompt-textarea:focus {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
+
+.prompt-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.68rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.prompt-clear-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.prompt-clear-btn:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+.prompt-chips-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.prompt-chip {
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--canvas);
+  color: var(--ink);
+  font-size: 0.7rem;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.prompt-chip:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--surface-warm);
+}
+
+.prompt-chip:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
+
+.prompt-chip.active {
+  border-color: var(--green);
+  background: var(--surface-sage);
+  color: var(--green);
+  font-weight: 600;
+}
+
+.prompt-hint {
+  font-size: 0.68rem;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
 .voice-finetune-toggle {
   display: flex;
   align-items: center;

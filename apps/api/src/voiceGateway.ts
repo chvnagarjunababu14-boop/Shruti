@@ -3,15 +3,16 @@ import type { IncomingMessage, Server as HttpServer } from "node:http";
 import type { Duplex } from "node:stream";
 import { WebSocketServer, type RawData, type WebSocket as WsSocket } from "ws";
 import { z } from "zod";
-import type {
-  Book,
-  CitationCheck,
-  Message,
-  SourcePassage,
-  SpokenSegment,
-  TurnMode,
-  VoiceServerEvent,
-  VoiceSettings,
+import {
+  RESPONSE_PROMPT_MAX_LENGTH,
+  type Book,
+  type CitationCheck,
+  type Message,
+  type SourcePassage,
+  type SpokenSegment,
+  type TurnMode,
+  type VoiceServerEvent,
+  type VoiceSettings,
 } from "@book-tale/shared";
 import type { AuthService } from "./auth.js";
 import { books } from "./books.js";
@@ -61,6 +62,7 @@ const clientEventSchema = z.discriminatedUnion("type", [
     messages: z.array(messageSchema).max(24).optional(),
     interruptedSegment: interruptedSegmentSchema.optional(),
     voice: voiceSettingsSchema.optional(),
+    customPrompt: z.string().trim().max(RESPONSE_PROMPT_MAX_LENGTH).optional(),
   }),
   z.object({
     type: z.literal("turn.end"),
@@ -76,6 +78,7 @@ const clientEventSchema = z.discriminatedUnion("type", [
     messages: z.array(messageSchema).max(24).optional(),
     interruptedSegment: interruptedSegmentSchema.optional(),
     voice: voiceSettingsSchema.optional(),
+    customPrompt: z.string().trim().max(RESPONSE_PROMPT_MAX_LENGTH).optional(),
   }),
   z.object({
     type: z.literal("reply.stop"),
@@ -686,7 +689,7 @@ function createDemoProviders(): VoiceProviders {
 }
 
 function extractCompleteSentence(buffer: string): { sentence: string; rest: string } | null {
-  const match = buffer.match(/^(.*?[.!?])\s+(?=[A-Z0-9"“'‘])/s);
+  const match = buffer.match(/^(.*?([.!?](?=\s+[A-Z0-9"“'‘\u0900-\u0D7F])|[।॥](?=\s+\S)))\s+/s);
   if (!match) return null;
   const candidate = match[1].trim();
   const prevWordMatch = candidate.match(/(?:^|\s)([A-Za-z]+)\.$/);
@@ -710,6 +713,7 @@ interface TurnContext {
   messages: Message[];
   interruptedSegment?: SpokenSegment;
   voice: VoiceSettings;
+  customPrompt?: string;
 }
 
 export function attachVoiceGateway(
@@ -903,7 +907,8 @@ export function attachVoiceGateway(
             groupKey,
             groupRevision,
             apiKey: activeApiKey,
-            skipCache: hasSessionSarvamKey(owner),
+            skipCache: hasSessionSarvamKey(owner) || Boolean(ctx.customPrompt),
+            customPrompt: ctx.customPrompt,
             resolveGroupTensions: useGroup
               ? () => workflow.groupTensions(ctx.groupCode!, book.id, abort.signal)
               : undefined,
@@ -957,6 +962,7 @@ export function attachVoiceGateway(
             readerMemories,
             groupMemories,
             verseRefs,
+            customPrompt: ctx.customPrompt,
           });
 
           let sentenceBuf = "";
@@ -1129,6 +1135,7 @@ export function attachVoiceGateway(
           messages: event.messages ?? [],
           interruptedSegment: event.interruptedSegment,
           voice: resolvedVoice,
+          customPrompt: event.customPrompt,
         };
         activeTurn = ctx;
         turnEndSent = false;
@@ -1206,6 +1213,7 @@ export function attachVoiceGateway(
           messages: event.messages ?? [],
           interruptedSegment: event.interruptedSegment,
           voice: event.voice ? resolveVoiceSettings(event.voice) : { ...DEFAULT_VOICE_SETTINGS },
+          customPrompt: event.customPrompt,
         };
         sendEvent({ type: "transcript.final", turnId: ctx.turnId, text: event.text });
         void runReply(ctx, event.text);

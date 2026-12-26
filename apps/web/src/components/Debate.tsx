@@ -57,11 +57,13 @@ import {
   postDigest,
   postRecap,
   readStoredGroupCode,
+  readStoredResponsePrompt,
   readStoredUseMemory,
   readStoredVoiceSettings,
   request,
   retainMemory,
   writeStoredGroupCode,
+  writeStoredResponsePrompt,
   writeStoredUseMemory,
   writeStoredVoiceSettings,
 } from "../api";
@@ -77,6 +79,7 @@ import { createVoiceClient, type VoiceClient } from "../voice";
 import { BookCover } from "./BookCover";
 import { BookDialog } from "./BookDialog";
 import { SoundMixer } from "./SoundMixer";
+import { ResponsePromptPanel } from "./ResponsePromptPanel";
 import { VoiceSettingsPanel } from "./VoiceSettingsPanel";
 
 interface Turn extends Message {
@@ -195,6 +198,7 @@ export function Debate({
   const [voiceStreamText, setVoiceStreamText] = useState("");
   const [voiceOptions, setVoiceOptions] = useState<VoiceOptionsResponse | null>(null);
   const [voiceSettings, setVoiceSettings] = useState<VoiceSettings>(() => readStoredVoiceSettings());
+  const [responsePrompt, setResponsePrompt] = useState<string>(() => readStoredResponsePrompt());
   const stopPreviewRef = useRef<(() => void) | null>(null);
   const speech = useSpeechPlayer();
 
@@ -240,6 +244,12 @@ export function Debate({
   );
   const usingBookVoice = isUsingBookSignatureVoice(book, effectiveVoiceSettings);
   const bookMoodLabel = book.audioProfile ? MOOD_LABELS[book.audioProfile.mood] : undefined;
+
+  const handleResponsePromptChange = (next: string) => {
+    setResponsePrompt(next);
+    writeStoredResponsePrompt(next);
+  };
+  const activeCustomPrompt = responsePrompt.trim() || undefined;
 
   const handleResetBookVoice = () => {
     const next: VoiceSettings = { ...voiceSettings, speaker: "sanchita_en_companion" };
@@ -448,6 +458,7 @@ export function Debate({
           useMemory: memoryEnabled ? useMemory : false,
           ...(validGroupCode ? { groupCode: validGroupCode } : {}),
           ...(interruptedSegment ? { interruptedSegment } : {}),
+          ...(activeCustomPrompt ? { customPrompt: activeCustomPrompt } : {}),
         }),
         signal: active.signal,
       });
@@ -509,6 +520,7 @@ export function Debate({
         messages: messagesRef.current.map(({ role, content }) => ({ role, content })),
         interruptedSegment,
         voice: effectiveVoiceSettings,
+        ...(activeCustomPrompt ? { customPrompt: activeCustomPrompt } : {}),
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Unable to start microphone.";
@@ -532,6 +544,7 @@ export function Debate({
         {
           bookId: book.id,
           ...(validGroupCode ? { groupCode: validGroupCode } : {}),
+          ...(activeCustomPrompt ? { customPrompt: activeCustomPrompt } : {}),
         },
         ac.signal
       );
@@ -564,6 +577,7 @@ export function Debate({
         groupCode: validGroupCode,
         useMemory: memoryEnabled ? useMemory : false,
         voice: effectiveVoiceSettings,
+        ...(activeCustomPrompt ? { customPrompt: activeCustomPrompt } : {}),
       });
     } catch (err) {
       pendingVoiceModeRef.current = "debate";
@@ -872,6 +886,13 @@ export function Debate({
             onResetBookVoice={handleResetBookVoice}
           />
         )}
+
+        <ResponsePromptPanel
+          value={responsePrompt}
+          onChange={handleResponsePromptChange}
+          voiceLanguageCode={effectiveVoiceSettings.languageCode}
+          disabled={isAnyBusy}
+        />
 
         {connected.length > 0 && (
           <div className="sidebar-connected">

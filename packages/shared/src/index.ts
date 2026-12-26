@@ -117,6 +117,7 @@ export interface BookAudioProfile {
 
 export const RESEARCH_UPLOAD_SECTION = "Research papers";
 export const UPLOAD_SECTION_NAME_LIMIT = 48;
+export const RESPONSE_PROMPT_MAX_LENGTH = 400;
 
 export interface Book {
   id: string;
@@ -179,6 +180,7 @@ export interface DebateRequest {
   interruptedSegment?: SpokenSegment;
   useMemory?: boolean;
   groupCode?: string;
+  customPrompt?: string;
 }
 
 export interface DebateResponse {
@@ -334,6 +336,7 @@ export type VoiceClientEvent =
       messages?: Message[];
       interruptedSegment?: SpokenSegment;
       voice?: VoiceSettings;
+      customPrompt?: string;
     }
   | { type: "turn.end"; turnId: string }
   | {
@@ -346,6 +349,7 @@ export type VoiceClientEvent =
       messages?: Message[];
       interruptedSegment?: SpokenSegment;
       voice?: VoiceSettings;
+      customPrompt?: string;
     }
   | { type: "reply.stop"; replyId: string }
   | { type: "segment.played"; replyId: string; segmentId: string };
@@ -373,6 +377,7 @@ export type VoiceServerEvent =
 export interface DigestRequest {
   bookId: string;
   groupCode?: string;
+  customPrompt?: string;
 }
 
 export interface DigestResponse {

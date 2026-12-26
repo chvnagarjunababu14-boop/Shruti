@@ -2,7 +2,11 @@ import express from "express";
 import multer from "multer";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
-import { RESEARCH_UPLOAD_SECTION, UPLOAD_SECTION_NAME_LIMIT } from "@book-tale/shared";
+import {
+  RESEARCH_UPLOAD_SECTION,
+  RESPONSE_PROMPT_MAX_LENGTH,
+  UPLOAD_SECTION_NAME_LIMIT,
+} from "@book-tale/shared";
 import { fileURLToPath } from "node:url";
 import { books } from "./books.js";
 import { debate, generateDigest, recap, mode } from "./debate.js";
@@ -905,6 +909,7 @@ const requestSchema = z.object({
   bookId: z.string(),
   useMemory: z.boolean().optional(),
   groupCode: z.string().trim().min(4).max(128).optional(),
+  customPrompt: z.string().trim().max(RESPONSE_PROMPT_MAX_LENGTH).optional(),
   messages: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().trim().min(1).max(4000) })).min(1).max(24),
   interruptedSegment: z.object({
     segmentId: z.string().trim().min(1).max(64),
@@ -955,6 +960,7 @@ app.post("/api/debate", rateLimit(30, "debate"), async (req, res) => {
         readerMemories,
         groupMemories,
         verseRefs,
+        customPrompt: parsed.data.customPrompt,
         signal,
         apiKey: resolveSarvamKey(res.locals.owner, config.sarvamApiKey),
       });
@@ -970,6 +976,7 @@ app.post("/api/debate", rateLimit(30, "debate"), async (req, res) => {
 const digestRequestSchema = z.object({
   bookId: z.string().trim().min(1).max(160),
   groupCode: z.string().trim().min(4).max(128).optional(),
+  customPrompt: z.string().trim().max(RESPONSE_PROMPT_MAX_LENGTH).optional(),
 });
 app.post("/api/digest", rateLimit(15, "digest"), async (req, res) => {
   const parsed = digestRequestSchema.safeParse(req.body);
@@ -994,7 +1001,8 @@ app.post("/api/digest", rateLimit(15, "digest"), async (req, res) => {
         signal,
         groupCode,
         resolveSarvamKey(res.locals.owner, config.sarvamApiKey),
-        hasSessionSarvamKey(res.locals.owner)
+        hasSessionSarvamKey(res.locals.owner),
+        parsed.data.customPrompt
       );
       if (!res.destroyed && !res.writableEnded && !signal.aborted) res.json(digest);
     } catch (error) {
@@ -1158,7 +1166,8 @@ async function digestForRequest(
   signal: AbortSignal,
   groupCode?: string,
   apiKey?: string,
-  skipCache = false
+  skipCache = false,
+  customPrompt?: string
 ) {
   signal.throwIfAborted();
   const useGroup = Boolean(groupCode && book.source === "sample" && config.hindsightMode !== "off");
@@ -1171,6 +1180,7 @@ async function digestForRequest(
     groupRevision,
     apiKey,
     skipCache,
+    customPrompt,
     resolveGroupTensions: useGroup
       ? () => workflow.groupTensions(groupCode!, book.id, signal)
       : undefined,
